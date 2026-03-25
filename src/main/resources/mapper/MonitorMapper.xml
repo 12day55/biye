@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.nuc.powerimsback.mapper.MonitorMapper">
+    <select id="findLatestUnitLoad" resultType="java.math.BigDecimal">
+        SELECT load_value FROM rt_metric ORDER BY metric_time DESC LIMIT 1
+    </select>
+    <select id="sumLoadValue" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(load_value), 0) FROM rt_metric
+    </select>
+    <select id="calculateRunDays" resultType="java.lang.Long">
+        SELECT CASE WHEN COUNT(1) = 0 THEN 0 ELSE DATEDIFF(CURDATE(), DATE(MIN(metric_time))) + 1 END FROM rt_metric
+    </select>
+    <select id="countOpenAlarms" resultType="java.lang.Long">
+        SELECT COUNT(1) FROM alarm_event WHERE status &lt;&gt; 'CLOSED'
+    </select>
+    <select id="countRunningDevices" resultType="java.lang.Long">
+        SELECT COUNT(1) FROM asset_device WHERE deleted = 0 AND status = 'RUNNING'
+    </select>
+    <select id="countAssetDeviceById" resultType="long">
+        SELECT COUNT(1) FROM asset_device WHERE id = #{id} AND deleted = 0
+    </select>
+    <select id="findMetrics" resultType="edu.nuc.powerimsback.vo.MetricTrendVO">
+        SELECT metric_time, load_value, voltage, boiler_temp, steam_pressure, 0 AS total_generation
+        FROM rt_metric
+        WHERE 1 = 1
+        <if test="startTime != null">AND metric_time &gt;= #{startTime}</if>
+        <if test="endTime != null">AND metric_time &lt;= #{endTime}</if>
+        ORDER BY metric_time ASC
+    </select>
+    <select id="findAlarmRulePage" resultType="edu.nuc.powerimsback.vo.AlarmRulePageItemVO">
+        SELECT ar.id,
+               ar.equipment_id AS equipmentId,
+               ad.device_name AS equipmentName,
+               ar.metric_key AS metricKey,
+               ar.metric_key AS paramName,
+               ar.rule_name AS ruleName,
+               ar.min_value AS minValue,
+               ar.max_value AS maxValue,
+               ar.`level` AS `level`,
+               ar.`enabled` AS `enabled`,
+               ar.trigger_condition AS triggerCondition,
+               ar.responsible_dept AS responsibleDept,
+               COALESCE(COUNT(ae.id), 0) AS triggerCount, MAX(ae.trigger_time) AS lastTriggerTime,
+               ar.remark, ar.create_time AS createTime
+        FROM alarm_rule ar
+        LEFT JOIN asset_device ad ON ad.id = ar.equipment_id
+        LEFT JOIN alarm_event ae ON ae.rule_id = ar.id
+        WHERE 1 = 1
+        <if test="ruleName != null and ruleName != ''">AND ar.rule_name LIKE CONCAT('%', #{ruleName}, '%')</if>
+        <if test="metricKey != null and metricKey != ''">AND ar.metric_key = #{metricKey}</if>
+        <if test="level != null and level != ''">AND ar.level = #{level}</if>
+        <if test="enabled != null">AND ar.enabled = #{enabled}</if>
+        GROUP BY ar.id, ar.equipment_id, ad.device_name, ar.metric_key, ar.rule_name, ar.min_value, ar.max_value,
+                 ar.level, ar.enabled, ar.trigger_condition, ar.responsible_dept, ar.remark, ar.create_time
+        ORDER BY ar.create_time DESC, ar.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+    <select id="countAlarmRules" resultType="long">
+        SELECT COUNT(1) FROM alarm_rule ar
+        WHERE 1 = 1
+        <if test="ruleName != null and ruleName != ''">AND ar.rule_name LIKE CONCAT('%', #{ruleName}, '%')</if>
+        <if test="metricKey != null and metricKey != ''">AND ar.metric_key = #{metricKey}</if>
+        <if test="level != null and level != ''">AND ar.level = #{level}</if>
+        <if test="enabled != null">AND ar.enabled = #{enabled}</if>
+    </select>
+    <insert id="insertAlarmRule" parameterType="edu.nuc.powerimsback.entity.AlarmRule" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO alarm_rule(equipment_id, metric_key, rule_name, min_value, max_value, level, enabled,
+                               trigger_condition, responsible_dept, remark)
+        VALUES (#{equipmentId}, #{metricKey}, #{ruleName}, #{minValue}, #{maxValue}, #{level}, #{enabled},
+                #{triggerCondition}, #{responsibleDept}, #{remark})
+    </insert>
+    <update id="updateAlarmRule" parameterType="edu.nuc.powerimsback.entity.AlarmRule">
+        UPDATE alarm_rule
+        SET equipment_id = #{equipmentId}, metric_key = #{metricKey}, rule_name = #{ruleName},
+            min_value = #{minValue}, max_value = #{maxValue}, level = #{level}, enabled = #{enabled},
+            trigger_condition = #{triggerCondition}, responsible_dept = #{responsibleDept}, remark = #{remark}
+        WHERE id = #{id}
+    </update>
+    <update id="updateAlarmRuleEnabled">
+        UPDATE alarm_rule SET enabled = #{enabled} WHERE id = #{id}
+    </update>
+    <select id="findAlarmRuleById" resultType="edu.nuc.powerimsback.entity.AlarmRule">
+        SELECT id, equipment_id AS equipmentId, metric_key AS metricKey, rule_name AS ruleName,
+               min_value AS minValue, max_value AS maxValue, `level` AS `level`, `enabled` AS `enabled`,
+               trigger_condition AS triggerCondition, responsible_dept AS responsibleDept,
+               remark, create_time AS createTime
+        FROM alarm_rule WHERE id = #{id} LIMIT 1
+    </select>
+    <select id="findAlarmEventPage" resultType="edu.nuc.powerimsback.vo.AlarmEventPageItemVO">
+        SELECT ae.id, ae.rule_id AS ruleId, ar.rule_name AS ruleName,
+               ae.equipment_id AS equipmentId, ad.device_name AS equipmentName,
+               ae.metric_key AS metricKey, ae.metric_key AS paramName,
+               ae.metric_value AS metricValue,
+               COALESCE(ar.trigger_condition,
+                        CONCAT(COALESCE(CAST(ar.min_value AS CHAR), '-inf'), ' ~ ', COALESCE(CAST(ar.max_value AS CHAR), '+inf'))) AS triggerThreshold,
+               ae.trigger_reason AS triggerReason, ae.`level` AS `level`, ae.`status` AS `status`,
+               su.real_name AS handlerName, ae.handle_note AS handleNote,
+               ae.trigger_time AS triggerTime, ae.handle_time AS handleTime
+        FROM alarm_event ae
+        LEFT JOIN alarm_rule ar ON ar.id = ae.rule_id
+        LEFT JOIN asset_device ad ON ad.id = ae.equipment_id
+        LEFT JOIN sys_user su ON su.id = ae.handler_id
+        WHERE 1 = 1
+        <if test="metricKey != null and metricKey != ''">AND ae.metric_key = #{metricKey}</if>
+        <if test="ruleName != null and ruleName != ''">AND ar.rule_name LIKE CONCAT('%', #{ruleName}, '%')</if>
+        <if test="level != null and level != ''">AND ae.level = #{level}</if>
+        <if test="status != null and status != ''">AND ae.status = #{status}</if>
+        ORDER BY ae.trigger_time DESC, ae.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+    <select id="countAlarmEvents" resultType="long">
+        SELECT COUNT(1)
+        FROM alarm_event ae
+        LEFT JOIN alarm_rule ar ON ar.id = ae.rule_id
+        WHERE 1 = 1
+        <if test="metricKey != null and metricKey != ''">AND ae.metric_key = #{metricKey}</if>
+        <if test="ruleName != null and ruleName != ''">AND ar.rule_name LIKE CONCAT('%', #{ruleName}, '%')</if>
+        <if test="level != null and level != ''">AND ae.level = #{level}</if>
+        <if test="status != null and status != ''">AND ae.status = #{status}</if>
+    </select>
+    <select id="findAlarmEventById" resultType="edu.nuc.powerimsback.entity.AlarmEvent">
+        SELECT id, rule_id AS ruleId, equipment_id AS equipmentId, metric_key AS metricKey,
+               metric_value AS metricValue, trigger_reason AS triggerReason,
+               `level` AS `level`, `status` AS `status`, handler_id AS handlerId, handle_note AS handleNote,
+               trigger_time AS triggerTime, handle_time AS handleTime
+        FROM alarm_event WHERE id = #{id} LIMIT 1
+    </select>
+    <update id="updateAlarmEventHandle" parameterType="edu.nuc.powerimsback.entity.AlarmEvent">
+        UPDATE alarm_event
+        SET status = #{status}, handler_id = #{handlerId}, handle_note = #{handleNote}, handle_time = #{handleTime}
+        WHERE id = #{id}
+    </update>
+</mapper>

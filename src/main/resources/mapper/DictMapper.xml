@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.nuc.powerimsback.mapper.DictMapper">
+    <select id="findPage" resultType="edu.nuc.powerimsback.entity.SysDict">
+        SELECT id, dict_type, dict_code, dict_label, sort_no, enabled, remark, create_time
+        FROM sys_dict
+        WHERE deleted = 0
+        <if test="dictType != null and dictType != ''">AND dict_type = #{dictType}</if>
+        <if test="dictLabel != null and dictLabel != ''">AND dict_label LIKE CONCAT('%', #{dictLabel}, '%')</if>
+        <if test="enabled != null">AND enabled = #{enabled}</if>
+        ORDER BY dict_type, sort_no, id
+        LIMIT #{offset}, #{size}
+    </select>
+    <select id="count" resultType="long">
+        SELECT COUNT(1)
+        FROM sys_dict
+        WHERE deleted = 0
+        <if test="dictType != null and dictType != ''">AND dict_type = #{dictType}</if>
+        <if test="dictLabel != null and dictLabel != ''">AND dict_label LIKE CONCAT('%', #{dictLabel}, '%')</if>
+        <if test="enabled != null">AND enabled = #{enabled}</if>
+    </select>
+    <select id="findById" resultType="edu.nuc.powerimsback.entity.SysDict">
+        SELECT id, dict_type, dict_code, dict_label, sort_no, enabled, remark, create_time
+        FROM sys_dict
+        WHERE id = #{id} AND deleted = 0
+        LIMIT 1
+    </select>
+    <select id="countByTypeAndCode" resultType="long">
+        SELECT COUNT(1) FROM sys_dict WHERE dict_type = #{dictType} AND dict_code = #{dictCode} AND deleted = 0
+    </select>
+    <select id="countByTypeAndCodeExcludeId" resultType="long">
+        SELECT COUNT(1) FROM sys_dict WHERE dict_type = #{dictType} AND dict_code = #{dictCode} AND id &lt;&gt; #{id} AND deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.nuc.powerimsback.entity.SysDict" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_dict(dict_type, dict_code, dict_label, sort_no, enabled, remark)
+        VALUES(#{dictType}, #{dictCode}, #{dictLabel}, #{sortNo}, #{enabled}, #{remark})
+    </insert>
+    <update id="update" parameterType="edu.nuc.powerimsback.entity.SysDict">
+        UPDATE sys_dict
+        SET dict_type = #{dictType}, dict_code = #{dictCode}, dict_label = #{dictLabel},
+            sort_no = #{sortNo}, enabled = #{enabled}, remark = #{remark}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+</mapper>

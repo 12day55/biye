@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.nuc.powerimsback.mapper.SystemManageMapper">
+    <select id="findUserPage" resultType="edu.nuc.powerimsback.vo.UserPageItemRawVO">
+        SELECT u.id, u.username, u.real_name, u.phone, u.email, u.dept_id, d.dept_name, u.post_id, p.post_name,
+               u.avatar_url AS avatar, u.status,
+               GROUP_CONCAT(DISTINCT r.role_code ORDER BY r.sort_no, r.id SEPARATOR ',') AS role_codes_text,
+               u.create_time, u.last_login_time
+        FROM sys_user u
+        LEFT JOIN sys_dept d ON d.id = u.dept_id AND d.deleted = 0
+        LEFT JOIN sys_post p ON p.id = u.post_id AND p.deleted = 0
+        LEFT JOIN sys_user_role ur ON ur.user_id = u.id
+        LEFT JOIN sys_role r ON r.id = ur.role_id AND r.deleted = 0
+        WHERE u.deleted = 0
+        <if test="userName != null and userName != ''">AND u.username LIKE CONCAT('%', #{userName}, '%')</if>
+        <if test="userPhone != null and userPhone != ''">AND u.phone LIKE CONCAT('%', #{userPhone}, '%')</if>
+        <if test="userEmail != null and userEmail != ''">AND u.email LIKE CONCAT('%', #{userEmail}, '%')</if>
+        <if test="status != null and status != ''">AND u.status = #{status}</if>
+        GROUP BY u.id, u.username, u.real_name, u.phone, u.email, u.dept_id, d.dept_name, u.post_id, p.post_name,
+                 u.avatar_url, u.status, u.create_time, u.last_login_time
+        ORDER BY u.create_time DESC, u.id DESC LIMIT #{offset}, #{size}
+    </select>
+    <select id="countUsers" resultType="long">
+        SELECT COUNT(1) FROM sys_user u WHERE u.deleted = 0
+        <if test="userName != null and userName != ''">AND u.username LIKE CONCAT('%', #{userName}, '%')</if>
+        <if test="userPhone != null and userPhone != ''">AND u.phone LIKE CONCAT('%', #{userPhone}, '%')</if>
+        <if test="userEmail != null and userEmail != ''">AND u.email LIKE CONCAT('%', #{userEmail}, '%')</if>
+        <if test="status != null and status != ''">AND u.status = #{status}</if>
+    </select>
+    <select id="countUserByUsername" resultType="long">SELECT COUNT(1) FROM sys_user WHERE username = #{username} AND deleted = 0</select>
+    <select id="countUserByUsernameExcludeId" resultType="long">SELECT COUNT(1) FROM sys_user WHERE username = #{username} AND deleted = 0 AND id &lt;&gt; #{id}</select>
+    <insert id="insertUser" parameterType="edu.nuc.powerimsback.entity.SysUser" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_user(username, password_hash, real_name, phone, email, dept_id, post_id, avatar_url, status)
+        VALUES(#{username}, #{passwordHash}, #{realName}, #{phone}, #{email}, #{deptId}, #{postId}, #{avatarUrl}, #{status})
+    </insert>
+    <update id="updateUser" parameterType="edu.nuc.powerimsback.entity.SysUser">
+        UPDATE sys_user SET username = #{username}, real_name = #{realName}, phone = #{phone}, email = #{email}, dept_id = #{deptId}, post_id = #{postId}, status = #{status} WHERE id = #{id} AND deleted = 0
+    </update>
+    <update id="updateUserStatus">UPDATE sys_user SET status = #{status} WHERE id = #{id} AND deleted = 0</update>
+    <delete id="deleteUserRoles">DELETE FROM sys_user_role WHERE user_id = #{userId}</delete>
+    <insert id="insertUserRole">INSERT INTO sys_user_role(user_id, role_id) VALUES(#{userId}, #{roleId})</insert>
+    <select id="findRoleIdsByCodes" resultType="long">
+        SELECT id FROM sys_role WHERE deleted = 0 AND role_code IN
+        <foreach collection="roleCodes" item="item" open="(" separator="," close=")">#{item}</foreach>
+        ORDER BY sort_no, id
+    </select>
+    <select id="countDeptById" resultType="long">SELECT COUNT(1) FROM sys_dept WHERE id = #{id} AND deleted = 0</select>
+    <insert id="insertDept" parameterType="edu.nuc.powerimsback.entity.SysDept" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_dept(parent_id, dept_name, leader, phone, sort_no, enabled) VALUES(#{parentId}, #{deptName}, #{leader}, #{phone}, #{sortNo}, #{enabled})
+    </insert>
+    <update id="updateDept" parameterType="edu.nuc.powerimsback.entity.SysDept">
+        UPDATE sys_dept SET parent_id = #{parentId}, dept_name = #{deptName}, leader = #{leader}, phone = #{phone}, sort_no = #{sortNo}, enabled = #{enabled} WHERE id = #{id} AND deleted = 0
+    </update>
+    <select id="findRolePage" resultType="edu.nuc.powerimsback.vo.RolePageItemVO">
+        SELECT id, role_name, role_code, sort_no, enabled, remark, create_time
+        FROM sys_role WHERE deleted = 0
+        <if test="roleName != null and roleName != ''">AND role_name LIKE CONCAT('%', #{roleName}, '%')</if>
+        <if test="roleCode != null and roleCode != ''">AND role_code LIKE CONCAT('%', #{roleCode}, '%')</if>
+        <if test="enabled != null">AND enabled = #{enabled}</if>
+        ORDER BY sort_no, id LIMIT #{offset}, #{size}
+    </select>
+    <select id="countRoles" resultType="long">
+        SELECT COUNT(1) FROM sys_role WHERE deleted = 0
+        <if test="roleName != null and roleName != ''">AND role_name LIKE CONCAT('%', #{roleName}, '%')</if>
+        <if test="roleCode != null and roleCode != ''">AND role_code LIKE CONCAT('%', #{roleCode}, '%')</if>
+        <if test="enabled != null">AND enabled = #{enabled}</if>
+    </select>
+    <select id="countRoleByCode" resultType="long">SELECT COUNT(1) FROM sys_role WHERE role_code = #{roleCode} AND deleted = 0</select>
+    <select id="countRoleByCodeExcludeId" resultType="long">SELECT COUNT(1) FROM sys_role WHERE role_code = #{roleCode} AND deleted = 0 AND id &lt;&gt; #{id}</select>
+    <select id="countRoleById" resultType="long">SELECT COUNT(1) FROM sys_role WHERE id = #{id} AND deleted = 0</select>
+    <insert id="insertRole" parameterType="edu.nuc.powerimsback.entity.SysRole" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_role(role_name, role_code, sort_no, enabled, remark) VALUES(#{roleName}, #{roleCode}, #{sortNo}, #{enabled}, #{remark})
+    </insert>
+    <update id="updateRole" parameterType="edu.nuc.powerimsback.entity.SysRole">
+        UPDATE sys_role SET role_name = #{roleName}, role_code = #{roleCode}, sort_no = #{sortNo}, enabled = #{enabled}, remark = #{remark} WHERE id = #{id} AND deleted = 0
+    </update>
+    <select id="findPostPage" resultType="edu.nuc.powerimsback.vo.PostPageItemVO">
+        SELECT id, post_name, post_code, sort_no, enabled, remark, create_time
+        FROM sys_post WHERE deleted = 0
+        <if test="postName != null and postName != ''">AND post_name LIKE CONCAT('%', #{postName}, '%')</if>
+        <if test="postCode != null and postCode != ''">AND post_code LIKE CONCAT('%', #{postCode}, '%')</if>
+        ORDER BY sort_no, id LIMIT #{offset}, #{size}
+    </select>
+    <select id="countPosts" resultType="long">
+        SELECT COUNT(1) FROM sys_post WHERE deleted = 0
+        <if test="postName != null and postName != ''">AND post_name LIKE CONCAT('%', #{postName}, '%')</if>
+        <if test="postCode != null and postCode != ''">AND post_code LIKE CONCAT('%', #{postCode}, '%')</if>
+    </select>
+    <select id="countPostById" resultType="long">SELECT COUNT(1) FROM sys_post WHERE id = #{id} AND deleted = 0</select>
+    <select id="countPostByCode" resultType="long">SELECT COUNT(1) FROM sys_post WHERE post_code = #{postCode} AND deleted = 0</select>
+    <select id="countPostByCodeExcludeId" resultType="long">SELECT COUNT(1) FROM sys_post WHERE post_code = #{postCode} AND deleted = 0 AND id &lt;&gt; #{id}</select>
+    <insert id="insertPost" parameterType="edu.nuc.powerimsback.entity.SysPost" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_post(post_name, post_code, sort_no, enabled, remark) VALUES(#{postName}, #{postCode}, #{sortNo}, #{enabled}, #{remark})
+    </insert>
+    <update id="updatePost" parameterType="edu.nuc.powerimsback.entity.SysPost">
+        UPDATE sys_post SET post_name = #{postName}, post_code = #{postCode}, sort_no = #{sortNo}, enabled = #{enabled}, remark = #{remark} WHERE id = #{id} AND deleted = 0
+    </update>
+    <select id="countMenuById" resultType="long">SELECT COUNT(1) FROM sys_menu WHERE id = #{id} AND deleted = 0</select>
+    <select id="countMenuByName" resultType="long">SELECT COUNT(1) FROM sys_menu WHERE name = #{name} AND deleted = 0</select>
+    <select id="countMenuByNameExcludeId" resultType="long">SELECT COUNT(1) FROM sys_menu WHERE name = #{name} AND deleted = 0 AND id &lt;&gt; #{id}</select>
+    <select id="findAllMenus" resultType="edu.nuc.powerimsback.entity.SysMenu">
+        SELECT id, parent_id, menu_type, title, name, path, component, icon, perms, sort_no, visible, enabled
+        FROM sys_menu WHERE deleted = 0 ORDER BY sort_no, id
+    </select>
+    <insert id="insertMenu" parameterType="edu.nuc.powerimsback.entity.SysMenu" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_menu(parent_id, menu_type, title, name, path, component, icon, perms, sort_no, visible, enabled)
+        VALUES(#{parentId}, #{menuType}, #{title}, #{name}, #{path}, #{component}, #{icon}, #{perms}, #{sortNo}, #{visible}, #{enabled})
+    </insert>
+    <update id="updateMenu" parameterType="edu.nuc.powerimsback.entity.SysMenu">
+        UPDATE sys_menu SET parent_id = #{parentId}, menu_type = #{menuType}, title = #{title}, name = #{name}, path = #{path}, component = #{component}, icon = #{icon}, perms = #{perms}, sort_no = #{sortNo}, visible = #{visible}, enabled = #{enabled} WHERE id = #{id} AND deleted = 0
+    </update>
+    <select id="findMenuIdsByRoleId" resultType="long">SELECT menu_id FROM sys_role_menu WHERE role_id = #{roleId} ORDER BY menu_id</select>
+    <delete id="deleteRoleMenus">DELETE FROM sys_role_menu WHERE role_id = #{roleId}</delete>
+    <insert id="insertRoleMenu">INSERT INTO sys_role_menu(role_id, menu_id) VALUES(#{roleId}, #{menuId})</insert>
+</mapper>

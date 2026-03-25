@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.nuc.powerimsback.mapper.TicketMapper">
+    <select id="findTemplatePage" resultType="edu.nuc.powerimsback.vo.TicketTemplatePageItemVO">
+        SELECT tt.id, tt.template_name AS templateName, tt.ticket_type AS ticketType, tt.enabled,
+               su.real_name AS creatorName, tt.create_time AS createTime, CAST(tt.template_json AS CHAR) AS templateJson
+        FROM ticket_template tt
+        LEFT JOIN sys_user su ON su.id = tt.creator_id
+        WHERE tt.deleted = 0
+        <if test="templateName != null and templateName != ''">AND tt.template_name LIKE CONCAT('%', #{templateName}, '%')</if>
+        <if test="ticketType != null and ticketType != ''">AND tt.ticket_type = #{ticketType}</if>
+        ORDER BY tt.create_time DESC, tt.id DESC LIMIT #{offset}, #{size}
+    </select>
+    <select id="countTemplates" resultType="long">
+        SELECT COUNT(1) FROM ticket_template tt WHERE tt.deleted = 0
+        <if test="templateName != null and templateName != ''">AND tt.template_name LIKE CONCAT('%', #{templateName}, '%')</if>
+        <if test="ticketType != null and ticketType != ''">AND tt.ticket_type = #{ticketType}</if>
+    </select>
+    <select id="findTemplateById" resultType="edu.nuc.powerimsback.entity.TicketTemplate">
+        SELECT id, template_name AS templateName, ticket_type AS ticketType, CAST(template_json AS CHAR) AS templateJson,
+               enabled, creator_id AS creatorId, create_time AS createTime
+        FROM ticket_template WHERE id = #{id} AND deleted = 0 LIMIT 1
+    </select>
+    <insert id="insertTemplate" parameterType="edu.nuc.powerimsback.entity.TicketTemplate" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO ticket_template(template_name, ticket_type, template_json, enabled, creator_id)
+        VALUES(#{templateName}, #{ticketType}, #{templateJson}, #{enabled}, #{creatorId})
+    </insert>
+    <update id="updateTemplate" parameterType="edu.nuc.powerimsback.entity.TicketTemplate">
+        UPDATE ticket_template SET template_name = #{templateName}, ticket_type = #{ticketType}, template_json = #{templateJson}, enabled = #{enabled} WHERE id = #{id} AND deleted = 0
+    </update>
+    <select id="countTicketByNo" resultType="long">SELECT COUNT(1) FROM ticket WHERE ticket_no = #{ticketNo} AND deleted = 0</select>
+    <select id="countTicketByNoExcludeId" resultType="long">SELECT COUNT(1) FROM ticket WHERE ticket_no = #{ticketNo} AND id &lt;&gt; #{id} AND deleted = 0</select>
+    <select id="findTicketById" resultType="edu.nuc.powerimsback.entity.Ticket">
+        SELECT id, ticket_no AS ticketNo, ticket_type AS ticketType, status, creator_id AS creatorId, dept_id AS deptId,
+               work_place AS workPlace, plan_start_time AS planStartTime, plan_end_time AS planEndTime,
+               archived, create_time AS createTime, update_time AS updateTime
+        FROM ticket WHERE id = #{id} AND deleted = 0 LIMIT 1
+    </select>
+    <insert id="insertTicket" parameterType="edu.nuc.powerimsback.entity.Ticket" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO ticket(ticket_no, ticket_type, status, creator_id, dept_id, work_place, plan_start_time, plan_end_time, archived)
+        VALUES(#{ticketNo}, #{ticketType}, #{status}, #{creatorId}, #{deptId}, #{workPlace}, #{planStartTime}, #{planEndTime}, #{archived})
+    </insert>
+    <update id="updateTicket" parameterType="edu.nuc.powerimsback.entity.Ticket">
+        UPDATE ticket SET ticket_no = #{ticketNo}, status = #{status}, work_place = #{workPlace},
+            plan_start_time = #{planStartTime}, plan_end_time = #{planEndTime}, archived = #{archived}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+    <select id="findWorkDetailByTicketId" resultType="edu.nuc.powerimsback.entity.TicketWorkDetail">
+        SELECT id, ticket_id AS ticketId, responsible_id AS responsibleId, permitter_id AS permitterId,
+               safety_measures AS safetyMeasures, CAST(extra_json AS CHAR) AS extraJson
+        FROM ticket_work WHERE ticket_id = #{ticketId} LIMIT 1
+    </select>
+    <insert id="insertWorkDetail" parameterType="edu.nuc.powerimsback.entity.TicketWorkDetail" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO ticket_work(ticket_id, responsible_id, permitter_id, safety_measures, extra_json)
+        VALUES(#{ticketId}, #{responsibleId}, #{permitterId}, #{safetyMeasures}, #{extraJson})
+    </insert>
+    <update id="updateWorkDetail" parameterType="edu.nuc.powerimsback.entity.TicketWorkDetail">
+        UPDATE ticket_work SET responsible_id = #{responsibleId}, permitter_id = #{permitterId}, safety_measures = #{safetyMeasures}, extra_json = #{extraJson} WHERE ticket_id = #{ticketId}
+    </update>
+    <select id="findOperateDetailByTicketId" resultType="edu.nuc.powerimsback.entity.TicketOperateDetail">
+        SELECT id, ticket_id AS ticketId, operator_id AS operatorId, CAST(steps_json AS CHAR) AS stepsJson, CAST(extra_json AS CHAR) AS extraJson
+        FROM ticket_operate WHERE ticket_id = #{ticketId} LIMIT 1
+    </select>
+    <insert id="insertOperateDetail" parameterType="edu.nuc.powerimsback.entity.TicketOperateDetail" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO ticket_operate(ticket_id, operator_id, steps_json, extra_json) VALUES(#{ticketId}, #{operatorId}, #{stepsJson}, #{extraJson})
+    </insert>
+    <update id="updateOperateDetail" parameterType="edu.nuc.powerimsback.entity.TicketOperateDetail">
+        UPDATE ticket_operate SET operator_id = #{operatorId}, steps_json = #{stepsJson}, extra_json = #{extraJson} WHERE ticket_id = #{ticketId}
+    </update>
+    <select id="findTicketPage" resultType="edu.nuc.powerimsback.vo.TicketPageItemVO">
+        SELECT t.id, t.ticket_no AS ticketNo, t.ticket_type AS ticketType, t.status, creator.real_name AS creatorName,
+               dept.dept_name AS deptName, t.work_place AS workPlace, t.plan_start_time AS planStartTime,
+               t.plan_end_time AS planEndTime, t.archived, t.create_time AS createTime,
+               JSON_UNQUOTE(JSON_EXTRACT(tw.extra_json, '$.ticketKind')) AS ticketKind,
+               JSON_UNQUOTE(JSON_EXTRACT(tw.extra_json, '$.workContent')) AS workContent,
+               JSON_UNQUOTE(JSON_EXTRACT(tw.extra_json, '$.teamMembers')) AS teamMembers,
+               tw.safety_measures AS safetyMeasures, responsible.real_name AS responsibleName,
+               permitter.real_name AS permitterName,
+               JSON_UNQUOTE(JSON_EXTRACT(to2.extra_json, '$.taskName')) AS taskName,
+               JSON_UNQUOTE(JSON_EXTRACT(to2.extra_json, '$.opType')) AS opType,
+               operator_user.real_name AS operatorName,
+               JSON_UNQUOTE(JSON_EXTRACT(to2.extra_json, '$.guardianName')) AS guardianName,
+               JSON_UNQUOTE(JSON_EXTRACT(to2.extra_json, '$.dutyManagerName')) AS dutyManagerName,
+               JSON_UNQUOTE(JSON_EXTRACT(to2.steps_json, '$.stepsSummary')) AS stepsSummary
+        FROM ticket t
+        LEFT JOIN sys_user creator ON creator.id = t.creator_id
+        LEFT JOIN sys_dept dept ON dept.id = t.dept_id
+        LEFT JOIN ticket_work tw ON tw.ticket_id = t.id
+        LEFT JOIN sys_user responsible ON responsible.id = tw.responsible_id
+        LEFT JOIN sys_user permitter ON permitter.id = tw.permitter_id
+        LEFT JOIN ticket_operate to2 ON to2.ticket_id = t.id
+        LEFT JOIN sys_user operator_user ON operator_user.id = to2.operator_id
+        WHERE t.deleted = 0
+        <if test="ticketNo != null and ticketNo != ''">AND t.ticket_no LIKE CONCAT('%', #{ticketNo}, '%')</if>
+        <if test="ticketType != null and ticketType != ''">AND t.ticket_type = #{ticketType}</if>
+        <if test="status != null and status != ''">AND t.status = #{status}</if>
+        ORDER BY t.update_time DESC, t.id DESC LIMIT #{offset}, #{size}
+    </select>
+    <select id="countTickets" resultType="long">
+        SELECT COUNT(1) FROM ticket t WHERE t.deleted = 0
+        <if test="ticketNo != null and ticketNo != ''">AND t.ticket_no LIKE CONCAT('%', #{ticketNo}, '%')</if>
+        <if test="ticketType != null and ticketType != ''">AND t.ticket_type = #{ticketType}</if>
+        <if test="status != null and status != ''">AND t.status = #{status}</if>
+    </select>
+    <insert id="insertTicketFlow">
+        INSERT INTO ticket_flow(ticket_id, action, from_status, to_status, operator_id, opinion)
+        VALUES(#{ticketId}, #{action}, #{fromStatus}, #{toStatus}, #{operatorId}, #{opinion})
+    </insert>
+    <select id="findTicketFlows" resultType="edu.nuc.powerimsback.vo.TicketFlowItemVO">
+        SELECT tf.id, tf.ticket_id AS ticketId, tf.action, tf.from_status AS fromStatus, tf.to_status AS toStatus,
+               su.real_name AS operatorName, tf.opinion, tf.create_time AS createTime
+        FROM ticket_flow tf LEFT JOIN sys_user su ON su.id = tf.operator_id
+        WHERE tf.ticket_id = #{ticketId} ORDER BY tf.create_time DESC, tf.id DESC
+    </select>
+    <insert id="insertArchive">
+        INSERT INTO ticket_archive(ticket_id, ticket_no, ticket_type, archive_snapshot, archiver_id, archive_time)
+        VALUES(#{ticketId}, #{ticketNo}, #{ticketType}, #{archiveSnapshot}, #{archiverId}, #{archiveTime})
+    </insert>
+    <select id="findArchivePage" resultType="edu.nuc.powerimsback.vo.TicketArchivePageItemVO">
+        SELECT ta.id, ta.ticket_id AS ticketId, ta.ticket_no AS ticketNo, ta.ticket_type AS ticketType,
+               ta.archive_time AS archiveTime, su.real_name AS archiverName, CAST(ta.archive_snapshot AS CHAR) AS archiveSnapshot
+        FROM ticket_archive ta LEFT JOIN sys_user su ON su.id = ta.archiver_id
+        WHERE 1 = 1
+        <if test="ticketNo != null and ticketNo != ''">AND ta.ticket_no LIKE CONCAT('%', #{ticketNo}, '%')</if>
+        <if test="keyword != null and keyword != ''">AND CAST(ta.archive_snapshot AS CHAR) LIKE CONCAT('%', #{keyword}, '%')</if>
+        <if test="ticketType != null and ticketType != ''">AND ta.ticket_type = #{ticketType}</if>
+        <if test="archiveStart != null">AND ta.archive_time &gt;= #{archiveStart}</if>
+        <if test="archiveEnd != null">AND ta.archive_time &lt;= #{archiveEnd}</if>
+        ORDER BY ta.archive_time DESC, ta.id DESC LIMIT #{offset}, #{size}
+    </select>
+    <select id="countArchives" resultType="long">
+        SELECT COUNT(1) FROM ticket_archive ta WHERE 1 = 1
+        <if test="ticketNo != null and ticketNo != ''">AND ta.ticket_no LIKE CONCAT('%', #{ticketNo}, '%')</if>
+        <if test="keyword != null and keyword != ''">AND CAST(ta.archive_snapshot AS CHAR) LIKE CONCAT('%', #{keyword}, '%')</if>
+        <if test="ticketType != null and ticketType != ''">AND ta.ticket_type = #{ticketType}</if>
+        <if test="archiveStart != null">AND ta.archive_time &gt;= #{archiveStart}</if>
+        <if test="archiveEnd != null">AND ta.archive_time &lt;= #{archiveEnd}</if>
+    </select>
+</mapper>

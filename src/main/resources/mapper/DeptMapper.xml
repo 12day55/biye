@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.nuc.powerimsback.mapper.DeptMapper">
+    <select id="findAll" resultType="edu.nuc.powerimsback.entity.SysDept">
+        SELECT id, parent_id, dept_name, leader, phone, sort_no, enabled, create_time
+        FROM sys_dept
+        WHERE deleted = 0
+        ORDER BY sort_no, id
+    </select>
+</mapper>

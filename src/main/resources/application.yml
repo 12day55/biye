@@ -1,0 +1,71 @@
+spring:
+  application:
+    name: power-ims-back
+  profiles:
+    active: dev
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+    default-property-inclusion: non_null
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${POWER_IMS_DB_HOST:127.0.0.1}:${POWER_IMS_DB_PORT:3306}/${POWER_IMS_DB_NAME:power_ims_db}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: ${POWER_IMS_DB_USERNAME:root}
+    password: ${POWER_IMS_DB_PASSWORD:147258987.n}
+  data:
+    redis:
+      host: ${POWER_IMS_REDIS_HOST:127.0.0.1}
+      port: ${POWER_IMS_REDIS_PORT:6379}
+      password: ${POWER_IMS_REDIS_PASSWORD:}
+      database: ${POWER_IMS_REDIS_DB:0}
+      timeout: 5s
+  sql:
+    init:
+      mode: never
+
+server:
+  port: ${POWER_IMS_SERVER_PORT:8080}
+  servlet:
+    context-path: /
+
+mybatis:
+  mapper-locations: classpath*:mapper/**/*.xml
+  type-aliases-package: edu.nuc.powerimsback.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+
+sa-token:
+  token-name: Authorization
+  token-prefix: Bearer
+  is-read-header: true
+  is-read-cookie: false
+  timeout: 7200
+  active-timeout: 1800
+  is-concurrent: true
+  is-share: false
+  is-log: false
+
+power-ims:
+  auth:
+    refresh-token-timeout-seconds: 604800
+    refresh-token-prefix: 'power:auth:refresh:'
+  ai:
+    dashscope:
+      api-key: ${AI_DASHSCOPE_API_KEY}
+    model: ${POWER_IMS_AI_MODEL:qwen-plus}
+  file:
+    provider: ${POWER_IMS_FILE_PROVIDER:local}
+    base-url: ${POWER_IMS_FILE_BASE_URL:http://localhost:8080/files}
+
+logging:
+  level:
+    edu.nuc.powerimsback: info

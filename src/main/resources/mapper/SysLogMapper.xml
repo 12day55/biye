@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.nuc.powerimsback.mapper.SysLogMapper">
+    <insert id="insert" parameterType="edu.nuc.powerimsback.entity.SysLog">
+        INSERT INTO sys_log(log_type, user_id, username, action, uri, ip, success, message, create_time)
+        VALUES(#{logType}, #{userId}, #{username}, #{action}, #{uri}, #{ip}, #{success}, #{message}, #{createTime})
+    </insert>
+    <select id="findPage" resultType="edu.nuc.powerimsback.entity.SysLog">
+        SELECT id, log_type, user_id, username, action, uri, ip, success, message, create_time
+        FROM sys_log
+        WHERE 1 = 1
+        <if test="logType != null and logType != ''">AND log_type = #{logType}</if>
+        <if test="userName != null and userName != ''">AND username LIKE CONCAT('%', #{userName}, '%')</if>
+        <if test="status != null and status != ''">
+            <choose>
+                <when test="status == 'SUCCESS'">AND success = 1</when>
+                <when test="status == 'FAIL'">AND success = 0</when>
+            </choose>
+        </if>
+        ORDER BY create_time DESC, id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+    <select id="count" resultType="long">
+        SELECT COUNT(1)
+        FROM sys_log
+        WHERE 1 = 1
+        <if test="logType != null and logType != ''">AND log_type = #{logType}</if>
+        <if test="userName != null and userName != ''">AND username LIKE CONCAT('%', #{userName}, '%')</if>
+        <if test="status != null and status != ''">
+            <choose>
+                <when test="status == 'SUCCESS'">AND success = 1</when>
+                <when test="status == 'FAIL'">AND success = 0</when>
+            </choose>
+        </if>
+    </select>
+</mapper>

@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.nuc.powerimsback.mapper.DefectMapper">
+    <select id="findDefectById" resultType="edu.nuc.powerimsback.entity.Defect">
+        SELECT id, defect_no AS defectNo, device_id AS deviceId, title, description,
+               location_desc AS locationDesc, handle_suggestion AS handleSuggestion,
+               review_opinion AS reviewOpinion, assign_remark AS assignRemark,
+               close_remark AS closeRemark, discoverer_id AS discovererId,
+               assigner_id AS assignerId, worker_id AS workerId,
+               discover_time AS discoverTime, plan_finish_time AS planFinishTime,
+               close_time AS closeTime, level, status,
+               create_time AS createTime, update_time AS updateTime
+        FROM defect
+        WHERE id = #{id} AND deleted = 0
+        LIMIT 1
+    </select>
+    <select id="countAssetDeviceById" resultType="long">
+        SELECT COUNT(1) FROM asset_device WHERE id = #{id} AND deleted = 0
+    </select>
+    <select id="findDefectPage" resultType="edu.nuc.powerimsback.vo.DefectPageItemVO">
+        SELECT d.id, d.defect_no AS defectNo, d.device_id AS equipmentId, ad.device_name AS equipmentName,
+               d.description AS defectDesc, d.location_desc AS locationDesc, d.level AS urgencyLevel,
+               su.real_name AS reportUserName, d.discover_time AS reportTime, d.status,
+               d.handle_suggestion AS handleSuggestion, d.review_opinion AS reviewOpinion,
+               d.assign_remark AS assignRemark, d.close_remark AS closeRemark,
+               assigner.real_name AS assignerName, worker.real_name AS workerName,
+               d.plan_finish_time AS planFinishTime, d.close_time AS closeTime
+        FROM defect d
+        LEFT JOIN asset_device ad ON ad.id = d.device_id
+        LEFT JOIN sys_user su ON su.id = d.discoverer_id
+        LEFT JOIN sys_user assigner ON assigner.id = d.assigner_id
+        LEFT JOIN sys_user worker ON worker.id = d.worker_id
+        WHERE d.deleted = 0
+        <if test="defectNo != null and defectNo != ''">AND d.defect_no LIKE CONCAT('%', #{defectNo}, '%')</if>
+        <if test="equipmentName != null and equipmentName != ''">AND ad.device_name LIKE CONCAT('%', #{equipmentName}, '%')</if>
+        <if test="urgencyLevel != null and urgencyLevel != ''">AND d.level = #{urgencyLevel}</if>
+        <if test="status != null and status != ''">AND d.status = #{status}</if>
+        ORDER BY d.update_time DESC, d.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+    <select id="countDefects" resultType="long">
+        SELECT COUNT(1)
+        FROM defect d
+        LEFT JOIN asset_device ad ON ad.id = d.device_id
+        WHERE d.deleted = 0
+        <if test="defectNo != null and defectNo != ''">AND d.defect_no LIKE CONCAT('%', #{defectNo}, '%')</if>
+        <if test="equipmentName != null and equipmentName != ''">AND ad.device_name LIKE CONCAT('%', #{equipmentName}, '%')</if>
+        <if test="urgencyLevel != null and urgencyLevel != ''">AND d.level = #{urgencyLevel}</if>
+        <if test="status != null and status != ''">AND d.status = #{status}</if>
+    </select>
+    <insert id="insertDefect" parameterType="edu.nuc.powerimsback.entity.Defect" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO defect(defect_no, device_id, title, description, location_desc, handle_suggestion, review_opinion,
+                           assign_remark, close_remark, discoverer_id, assigner_id, worker_id, discover_time,
+                           plan_finish_time, close_time, level, status)
+        VALUES (#{defectNo}, #{deviceId}, #{title}, #{description}, #{locationDesc}, #{handleSuggestion},
+                #{reviewOpinion}, #{assignRemark}, #{closeRemark}, #{discovererId}, #{assignerId}, #{workerId},
+                #{discoverTime}, #{planFinishTime}, #{closeTime}, #{level}, #{status})
+    </insert>
+    <update id="updateDefect" parameterType="edu.nuc.powerimsback.entity.Defect">
+        UPDATE defect
+        SET device_id = #{deviceId}, title = #{title}, description = #{description},
+            location_desc = #{locationDesc}, handle_suggestion = #{handleSuggestion},
+            level = #{level}, status = #{status}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+    <update id="updateDefectStatusFields" parameterType="edu.nuc.powerimsback.entity.Defect">
+        UPDATE defect
+        <set>
+            status = #{status},
+            <if test="reviewOpinion != null">review_opinion = #{reviewOpinion},</if>
+            <if test="assignRemark != null">assign_remark = #{assignRemark},</if>
+            <if test="assignerId != null">assigner_id = #{assignerId},</if>
+            <if test="workerId != null">worker_id = #{workerId},</if>
+            <if test="planFinishTime != null">plan_finish_time = #{planFinishTime},</if>
+            <if test="closeRemark != null">close_remark = #{closeRemark},</if>
+            <if test="closeTime != null">close_time = #{closeTime},</if>
+        </set>
+        WHERE id = #{id} AND deleted = 0
+    </update>
+    <select id="findWorkOrderById" resultType="edu.nuc.powerimsback.entity.WorkOrder">
+        SELECT id, work_order_no AS workOrderNo, defect_id AS defectId, assigner_id AS assignerId,
+               worker_id AS workerId, plan_finish_time AS planFinishTime, status, remark,
+               create_time AS createTime, update_time AS updateTime
+        FROM work_order WHERE id = #{id} LIMIT 1
+    </select>
+    <select id="findLatestWorkOrderByDefectId" resultType="edu.nuc.powerimsback.entity.WorkOrder">
+        SELECT id, work_order_no AS workOrderNo, defect_id AS defectId, assigner_id AS assignerId,
+               worker_id AS workerId, plan_finish_time AS planFinishTime, status, remark,
+               create_time AS createTime, update_time AS updateTime
+        FROM work_order WHERE defect_id = #{defectId} ORDER BY id DESC LIMIT 1
+    </select>
+    <insert id="insertWorkOrder" parameterType="edu.nuc.powerimsback.entity.WorkOrder" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO work_order(work_order_no, defect_id, assigner_id, worker_id, plan_finish_time, status, remark)
+        VALUES (#{workOrderNo}, #{defectId}, #{assignerId}, #{workerId}, #{planFinishTime}, #{status}, #{remark})
+    </insert>
+    <update id="updateWorkOrder" parameterType="edu.nuc.powerimsback.entity.WorkOrder">
+        UPDATE work_order
+        SET status = #{status}, assigner_id = #{assignerId}, worker_id = #{workerId},
+            plan_finish_time = #{planFinishTime}, remark = #{remark}
+        WHERE id = #{id}
+    </update>
+    <select id="findWorkOrderPage" resultType="edu.nuc.powerimsback.vo.WorkOrderPageItemVO">
+        SELECT wo.id, wo.work_order_no AS workOrderNo, wo.defect_id AS defectId, d.defect_no AS defectNo,
+               ad.device_name AS equipmentName, assigner.real_name AS assignerName,
+               worker.real_name AS workerName, wo.plan_finish_time AS planFinishTime,
+               wo.status, wo.remark, wo.create_time AS createTime
+        FROM work_order wo
+        LEFT JOIN defect d ON d.id = wo.defect_id
+        LEFT JOIN asset_device ad ON ad.id = d.device_id
+        LEFT JOIN sys_user assigner ON assigner.id = wo.assigner_id
+        LEFT JOIN sys_user worker ON worker.id = wo.worker_id
+        WHERE 1 = 1
+        <if test="workOrderNo != null and workOrderNo != ''">AND wo.work_order_no LIKE CONCAT('%', #{workOrderNo}, '%')</if>
+        <if test="equipmentName != null and equipmentName != ''">AND ad.device_name LIKE CONCAT('%', #{equipmentName}, '%')</if>
+        <if test="status != null and status != ''">AND wo.status = #{status}</if>
+        ORDER BY wo.update_time DESC, wo.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+    <select id="countWorkOrders" resultType="long">
+        SELECT COUNT(1)
+        FROM work_order wo
+        LEFT JOIN defect d ON d.id = wo.defect_id
+        LEFT JOIN asset_device ad ON ad.id = d.device_id
+        WHERE 1 = 1
+        <if test="workOrderNo != null and workOrderNo != ''">AND wo.work_order_no LIKE CONCAT('%', #{workOrderNo}, '%')</if>
+        <if test="equipmentName != null and equipmentName != ''">AND ad.device_name LIKE CONCAT('%', #{equipmentName}, '%')</if>
+        <if test="status != null and status != ''">AND wo.status = #{status}</if>
+    </select>
+    <select id="findMaterialsByWorkOrderId" resultType="edu.nuc.powerimsback.vo.WorkOrderMaterialItemVO">
+        SELECT wom.id, wom.work_order_id AS workOrderId, wo.work_order_no AS workOrderNo,
+               wom.material_name AS materialName, wom.quantity, wom.unit, wom.remark,
+               wom.create_time AS createTime
+        FROM work_order_material wom
+        LEFT JOIN work_order wo ON wo.id = wom.work_order_id
+        WHERE wom.work_order_id = #{workOrderId}
+        ORDER BY wom.create_time DESC, wom.id DESC
+    </select>
+    <insert id="insertMaterial">
+        INSERT INTO work_order_material(work_order_id, material_name, quantity, unit, remark)
+        VALUES (#{workOrderId}, #{materialName}, #{quantity}, #{unit}, #{remark})
+    </insert>
+    <select id="findProgressPage" resultType="edu.nuc.powerimsback.vo.WorkOrderProgressPageItemVO">
+        SELECT p.id, p.work_order_id AS workOrderId, wo.work_order_no AS workOrderNo,
+               p.progress_desc AS progressDesc, p.measure_desc AS measureDesc,
+               p.cause_desc AS causeDesc, su.real_name AS operatorName, p.create_time AS createTime
+        FROM work_order_progress p
+        LEFT JOIN work_order wo ON wo.id = p.work_order_id
+        LEFT JOIN sys_user su ON su.id = p.operator_id
+        WHERE 1 = 1
+        <if test="workOrderNo != null and workOrderNo != ''">AND wo.work_order_no LIKE CONCAT('%', #{workOrderNo}, '%')</if>
+        <if test="progressDesc != null and progressDesc != ''">AND p.progress_desc LIKE CONCAT('%', #{progressDesc}, '%')</if>
+        ORDER BY p.create_time DESC, p.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+    <select id="countProgress" resultType="long">
+        SELECT COUNT(1)
+        FROM work_order_progress p
+        LEFT JOIN work_order wo ON wo.id = p.work_order_id
+        WHERE 1 = 1
+        <if test="workOrderNo != null and workOrderNo != ''">AND wo.work_order_no LIKE CONCAT('%', #{workOrderNo}, '%')</if>
+        <if test="progressDesc != null and progressDesc != ''">AND p.progress_desc LIKE CONCAT('%', #{progressDesc}, '%')</if>
+    </select>
+    <insert id="insertProgress">
+        INSERT INTO work_order_progress(work_order_id, progress_desc, measure_desc, cause_desc, operator_id)
+        VALUES (#{workOrderId}, #{progressDesc}, #{measureDesc}, #{causeDesc}, #{operatorId})
+    </insert>
+    <select id="findAcceptPage" resultType="edu.nuc.powerimsback.vo.WorkOrderAcceptPageItemVO">
+        SELECT a.id, a.work_order_id AS workOrderId, wo.work_order_no AS workOrderNo,
+               su.real_name AS accepterName, a.accept_result AS acceptResult, a.score,
+               a.comment, a.accept_time AS acceptTime
+        FROM work_order_accept a
+        LEFT JOIN work_order wo ON wo.id = a.work_order_id
+        LEFT JOIN sys_user su ON su.id = a.accepter_id
+        WHERE 1 = 1
+        <if test="workOrderNo != null and workOrderNo != ''">AND wo.work_order_no LIKE CONCAT('%', #{workOrderNo}, '%')</if>
+        <if test="acceptResult != null and acceptResult != ''">AND a.accept_result = #{acceptResult}</if>
+        ORDER BY a.accept_time DESC, a.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+    <select id="countAccepts" resultType="long">
+        SELECT COUNT(1)
+        FROM work_order_accept a
+        LEFT JOIN work_order wo ON wo.id = a.work_order_id
+        WHERE 1 = 1
+        <if test="workOrderNo != null and workOrderNo != ''">AND wo.work_order_no LIKE CONCAT('%', #{workOrderNo}, '%')</if>
+        <if test="acceptResult != null and acceptResult != ''">AND a.accept_result = #{acceptResult}</if>
+    </select>
+    <insert id="insertAccept">
+        INSERT INTO work_order_accept(work_order_id, accepter_id, accept_result, score, comment, accept_time)
+        VALUES (#{workOrderId}, #{accepterId}, #{acceptResult}, #{score}, #{comment}, #{acceptTime})
+    </insert>
+    <select id="countPassAcceptByWorkOrderId" resultType="long">
+        SELECT COUNT(1) FROM work_order_accept WHERE work_order_id = #{workOrderId} AND accept_result = 'PASS'
+    </select>
+    <insert id="insertDefectFlow">
+        INSERT INTO defect_flow(defect_id, defect_no, action, from_status, to_status, operator_id, operator_name, opinion)
+        VALUES (#{defectId}, #{defectNo}, #{action}, #{fromStatus}, #{toStatus}, #{operatorId}, #{operatorName}, #{opinion})
+    </insert>
+    <select id="findDefectFlows" resultType="edu.nuc.powerimsback.vo.DefectFlowItemVO">
+        SELECT id, defect_id AS defectId, defect_no AS defectNo, action,
+               from_status AS fromStatus, to_status AS toStatus,
+               operator_name AS operatorName, opinion, create_time AS createTime
+        FROM defect_flow
+        WHERE defect_id = #{defectId}
+        ORDER BY create_time DESC, id DESC
+    </select>
+</mapper>

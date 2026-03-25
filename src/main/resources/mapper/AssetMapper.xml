@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.nuc.powerimsback.mapper.AssetMapper">
+    <select id="findAllCategories" resultType="edu.nuc.powerimsback.entity.AssetCategory">
+        SELECT id, parent_id AS parentId, category_name AS categoryName, sort_no AS sortNo, enabled, create_time AS createTime
+        FROM asset_category WHERE deleted = 0 ORDER BY parent_id ASC, sort_no ASC, id ASC
+    </select>
+    <select id="countCategoryById" resultType="long">SELECT COUNT(1) FROM asset_category WHERE id = #{id} AND deleted = 0</select>
+    <insert id="insertCategory" parameterType="edu.nuc.powerimsback.entity.AssetCategory" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO asset_category(parent_id, category_name, sort_no, enabled) VALUES(#{parentId}, #{categoryName}, #{sortNo}, #{enabled})
+    </insert>
+    <update id="updateCategory" parameterType="edu.nuc.powerimsback.entity.AssetCategory">
+        UPDATE asset_category SET parent_id = #{parentId}, category_name = #{categoryName}, sort_no = #{sortNo} WHERE id = #{id} AND deleted = 0
+    </update>
+    <select id="findDeviceById" resultType="edu.nuc.powerimsback.entity.AssetDevice">
+        SELECT id, category_id AS categoryId, device_name AS deviceName, kks_code AS kksCode, model, manufacturer, location,
+               commission_date AS commissionDate, status, remark, create_time AS createTime, update_time AS updateTime
+        FROM asset_device WHERE id = #{id} AND deleted = 0 LIMIT 1
+    </select>
+    <select id="countDeviceById" resultType="long">SELECT COUNT(1) FROM asset_device WHERE id = #{id} AND deleted = 0</select>
+    <select id="countDeviceByKks" resultType="long">SELECT COUNT(1) FROM asset_device WHERE kks_code = #{kksCode} AND deleted = 0</select>
+    <select id="countDeviceByKksExcludeId" resultType="long">SELECT COUNT(1) FROM asset_device WHERE kks_code = #{kksCode} AND id &lt;&gt; #{id} AND deleted = 0</select>
+    <select id="findDevicePage" resultType="edu.nuc.powerimsback.vo.AssetDevicePageItemVO">
+        SELECT d.id, d.kks_code AS kksCode, d.device_name AS equipmentName, d.category_id AS categoryId,
+               c.category_name AS categoryName, d.model AS modelNumber, d.manufacturer,
+               d.location AS installLocation, d.commission_date AS commissionDate,
+               d.status, d.create_time AS createTime, d.update_time AS updateTime
+        FROM asset_device d LEFT JOIN asset_category c ON c.id = d.category_id
+        WHERE d.deleted = 0
+        <if test="kksCode != null and kksCode != ''">AND d.kks_code LIKE CONCAT('%', #{kksCode}, '%')</if>
+        <if test="equipmentName != null and equipmentName != ''">AND d.device_name LIKE CONCAT('%', #{equipmentName}, '%')</if>
+        <if test="status != null and status != ''">AND d.status = #{status}</if>
+        <if test="categoryId != null">AND d.category_id = #{categoryId}</if>
+        ORDER BY d.update_time DESC, d.id DESC LIMIT #{offset}, #{size}
+    </select>
+    <select id="countDevices" resultType="long">
+        SELECT COUNT(1) FROM asset_device d WHERE d.deleted = 0
+        <if test="kksCode != null and kksCode != ''">AND d.kks_code LIKE CONCAT('%', #{kksCode}, '%')</if>
+        <if test="equipmentName != null and equipmentName != ''">AND d.device_name LIKE CONCAT('%', #{equipmentName}, '%')</if>
+        <if test="status != null and status != ''">AND d.status = #{status}</if>
+        <if test="categoryId != null">AND d.category_id = #{categoryId}</if>
+    </select>
+    <insert id="insertDevice" parameterType="edu.nuc.powerimsback.entity.AssetDevice" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO asset_device(category_id, device_name, kks_code, model, manufacturer, location, commission_date, status)
+        VALUES(#{categoryId}, #{deviceName}, #{kksCode}, #{model}, #{manufacturer}, #{location}, #{commissionDate}, #{status})
+    </insert>
+    <update id="updateDevice" parameterType="edu.nuc.powerimsback.entity.AssetDevice">
+        UPDATE asset_device
+        SET category_id = #{categoryId}, device_name = #{deviceName}, kks_code = #{kksCode}, model = #{model},
+            manufacturer = #{manufacturer}, location = #{location}, commission_date = #{commissionDate}, status = #{status}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+    <insert id="insertChangeLog" parameterType="edu.nuc.powerimsback.entity.AssetChangeLog" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO asset_change_log(device_id, change_type, old_value, new_value, operator_id)
+        VALUES(#{deviceId}, #{changeType}, #{oldValue}, #{newValue}, #{operatorId})
+    </insert>
+    <select id="countDocById" resultType="long">SELECT COUNT(1) FROM asset_doc WHERE id = #{id} AND deleted = 0</select>
+    <insert id="insertDoc" parameterType="edu.nuc.powerimsback.entity.AssetDoc" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO asset_doc(device_id, doc_name, doc_type, file_url, uploader_id) VALUES(#{deviceId}, #{docName}, #{docType}, #{fileUrl}, #{uploaderId})
+    </insert>
+    <update id="updateDoc" parameterType="edu.nuc.powerimsback.entity.AssetDoc">
+        UPDATE asset_doc SET device_id = #{deviceId}, doc_name = #{docName}, doc_type = #{docType}, file_url = #{fileUrl} WHERE id = #{id} AND deleted = 0
+    </update>
+    <select id="findDocPage" resultType="edu.nuc.powerimsback.vo.AssetDocPageItemVO">
+        SELECT doc.id, doc.device_id AS equipmentId, d.device_name AS equipmentName, doc.doc_name AS docName,
+               doc.doc_type AS docType, doc.file_url AS fileUrl, su.real_name AS uploadUserName, doc.upload_time AS uploadTime
+        FROM asset_doc doc
+        LEFT JOIN asset_device d ON d.id = doc.device_id
+        LEFT JOIN sys_user su ON su.id = doc.uploader_id
+        WHERE doc.deleted = 0
+        <if test="equipmentName != null and equipmentName != ''">AND d.device_name LIKE CONCAT('%', #{equipmentName}, '%')</if>
+        <if test="docName != null and docName != ''">AND doc.doc_name LIKE CONCAT('%', #{docName}, '%')</if>
+        <if test="docType != null and docType != ''">AND doc.doc_type = #{docType}</if>
+        ORDER BY doc.upload_time DESC, doc.id DESC LIMIT #{offset}, #{size}
+    </select>
+    <select id="countDocs" resultType="long">
+        SELECT COUNT(1)
+        FROM asset_doc doc LEFT JOIN asset_device d ON d.id = doc.device_id
+        WHERE doc.deleted = 0
+        <if test="equipmentName != null and equipmentName != ''">AND d.device_name LIKE CONCAT('%', #{equipmentName}, '%')</if>
+        <if test="docName != null and docName != ''">AND doc.doc_name LIKE CONCAT('%', #{docName}, '%')</if>
+        <if test="docType != null and docType != ''">AND doc.doc_type = #{docType}</if>
+    </select>
+    <select id="findDocsByDeviceId" resultType="edu.nuc.powerimsback.vo.AssetDocPageItemVO">
+        SELECT doc.id, doc.device_id AS equipmentId, d.device_name AS equipmentName, doc.doc_name AS docName,
+               doc.doc_type AS docType, doc.file_url AS fileUrl, su.real_name AS uploadUserName, doc.upload_time AS uploadTime
+        FROM asset_doc doc
+        LEFT JOIN asset_device d ON d.id = doc.device_id
+        LEFT JOIN sys_user su ON su.id = doc.uploader_id
+        WHERE doc.deleted = 0 AND doc.device_id = #{deviceId}
+        ORDER BY doc.upload_time DESC, doc.id DESC
+    </select>
+    <select id="findChangePage" resultType="edu.nuc.powerimsback.vo.AssetChangeLogPageItemVO">
+        SELECT log.id, log.device_id AS equipmentId, d.device_name AS equipmentName, log.change_type AS changeType,
+               log.old_value AS oldValue, log.new_value AS newValue, su.real_name AS operatorName,
+               '' AS remark, log.create_time AS operateTime
+        FROM asset_change_log log
+        LEFT JOIN asset_device d ON d.id = log.device_id
+        LEFT JOIN sys_user su ON su.id = log.operator_id
+        WHERE 1 = 1
+        <if test="equipmentName != null and equipmentName != ''">AND d.device_name LIKE CONCAT('%', #{equipmentName}, '%')</if>
+        <if test="changeType != null and changeType != ''">AND log.change_type = #{changeType}</if>
+        ORDER BY log.create_time DESC, log.id DESC LIMIT #{offset}, #{size}
+    </select>
+    <select id="countChanges" resultType="long">
+        SELECT COUNT(1)
+        FROM asset_change_log log LEFT JOIN asset_device d ON d.id = log.device_id
+        WHERE 1 = 1
+        <if test="equipmentName != null and equipmentName != ''">AND d.device_name LIKE CONCAT('%', #{equipmentName}, '%')</if>
+        <if test="changeType != null and changeType != ''">AND log.change_type = #{changeType}</if>
+    </select>
+    <select id="findChangesByDeviceId" resultType="edu.nuc.powerimsback.vo.AssetChangeLogPageItemVO">
+        SELECT log.id, log.device_id AS equipmentId, d.device_name AS equipmentName, log.change_type AS changeType,
+               log.old_value AS oldValue, log.new_value AS newValue, su.real_name AS operatorName,
+               '' AS remark, log.create_time AS operateTime
+        FROM asset_change_log log
+        LEFT JOIN asset_device d ON d.id = log.device_id
+        LEFT JOIN sys_user su ON su.id = log.operator_id
+        WHERE log.device_id = #{deviceId}
+        ORDER BY log.create_time DESC, log.id DESC
+    </select>
+</mapper>

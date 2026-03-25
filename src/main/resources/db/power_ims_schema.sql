@@ -1,0 +1,337 @@
+CREATE TABLE IF NOT EXISTS sys_dept (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    parent_id BIGINT NOT NULL DEFAULT 0,
+    dept_name VARCHAR(100) NOT NULL,
+    leader_name VARCHAR(64),
+    phone VARCHAR(32),
+    email VARCHAR(128),
+    sort_no INT NOT NULL DEFAULT 0,
+    enabled TINYINT(1) NOT NULL DEFAULT 1,
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS sys_post (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    post_name VARCHAR(100) NOT NULL,
+    post_code VARCHAR(64) NOT NULL,
+    sort_no INT NOT NULL DEFAULT 0,
+    enabled TINYINT(1) NOT NULL DEFAULT 1,
+    remark VARCHAR(255),
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS sys_role (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    role_name VARCHAR(100) NOT NULL,
+    role_code VARCHAR(64) NOT NULL UNIQUE,
+    enabled TINYINT(1) NOT NULL DEFAULT 1,
+    remark VARCHAR(255),
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS sys_user (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    username VARCHAR(64) NOT NULL UNIQUE,
+    password_hash VARCHAR(128) NOT NULL,
+    real_name VARCHAR(64) NOT NULL,
+    phone VARCHAR(32),
+    email VARCHAR(128),
+    dept_id BIGINT,
+    post_id BIGINT,
+    avatar_url VARCHAR(255),
+    status VARCHAR(32) NOT NULL DEFAULT 'ENABLED',
+    last_login_time DATETIME,
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS sys_user_role (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    role_id BIGINT NOT NULL,
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_sys_user_role (user_id, role_id)
+);
+
+CREATE TABLE IF NOT EXISTS sys_menu (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    parent_id BIGINT NOT NULL DEFAULT 0,
+    menu_name VARCHAR(100) NOT NULL,
+    path VARCHAR(255),
+    route_name VARCHAR(100),
+    component VARCHAR(255),
+    icon VARCHAR(64),
+    permission_code VARCHAR(128),
+    menu_type VARCHAR(16) NOT NULL DEFAULT 'MENU',
+    hidden TINYINT(1) NOT NULL DEFAULT 0,
+    keep_alive TINYINT(1) NOT NULL DEFAULT 1,
+    sort_no INT NOT NULL DEFAULT 0,
+    enabled TINYINT(1) NOT NULL DEFAULT 1,
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS sys_role_menu (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    role_id BIGINT NOT NULL,
+    menu_id BIGINT NOT NULL,
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_sys_role_menu (role_id, menu_id)
+);
+
+CREATE TABLE IF NOT EXISTS sys_dict (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    dict_type VARCHAR(64) NOT NULL,
+    dict_code VARCHAR(64) NOT NULL,
+    dict_label VARCHAR(100) NOT NULL,
+    sort_no INT NOT NULL DEFAULT 0,
+    enabled TINYINT(1) NOT NULL DEFAULT 1,
+    remark VARCHAR(255),
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS sys_login_infor (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    username VARCHAR(64),
+    real_name VARCHAR(64),
+    status VARCHAR(16) NOT NULL,
+    ip_address VARCHAR(64),
+    browser VARCHAR(128),
+    os VARCHAR(128),
+    msg VARCHAR(255),
+    login_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS sys_oper_log (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    module_name VARCHAR(100) NOT NULL,
+    business_type VARCHAR(32) NOT NULL,
+    method_name VARCHAR(255),
+    request_uri VARCHAR(255),
+    operator_id BIGINT,
+    operator_name VARCHAR(64),
+    status VARCHAR(16) NOT NULL,
+    error_msg VARCHAR(255),
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS eq_category (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    category_name VARCHAR(100) NOT NULL,
+    parent_id BIGINT NOT NULL DEFAULT 0,
+    remark VARCHAR(255),
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS eq_info (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    equipment_name VARCHAR(100) NOT NULL,
+    kks_code VARCHAR(100) NOT NULL UNIQUE,
+    category_id BIGINT,
+    dept_id BIGINT,
+    status VARCHAR(32) NOT NULL DEFAULT 'RUNNING',
+    specification VARCHAR(255),
+    install_date DATE,
+    remark VARCHAR(255),
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS eq_document (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    equipment_id BIGINT NOT NULL,
+    doc_name VARCHAR(100) NOT NULL,
+    doc_type VARCHAR(32) NOT NULL,
+    file_url VARCHAR(255) NOT NULL,
+    upload_user_id BIGINT,
+    upload_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS eq_change_log (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    equipment_id BIGINT NOT NULL,
+    change_type VARCHAR(64) NOT NULL,
+    old_value TEXT,
+    new_value TEXT,
+    operator_id BIGINT,
+    remark VARCHAR(255),
+    operate_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS rt_metric (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    equipment_id BIGINT NOT NULL,
+    metric_key VARCHAR(64) NOT NULL,
+    metric_value DECIMAL(18,4) NOT NULL,
+    collect_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS alarm_rule (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    equipment_id BIGINT NOT NULL,
+    metric_key VARCHAR(64) NOT NULL,
+    param_name VARCHAR(100),
+    rule_name VARCHAR(100) NOT NULL,
+    trigger_condition VARCHAR(255),
+    min_value DECIMAL(18,4),
+    max_value DECIMAL(18,4),
+    level VARCHAR(32) NOT NULL,
+    responsible_dept BIGINT,
+    enabled TINYINT(1) NOT NULL DEFAULT 1,
+    remark VARCHAR(255),
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS alarm_event (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    rule_id BIGINT NOT NULL,
+    equipment_id BIGINT NOT NULL,
+    event_status VARCHAR(32) NOT NULL DEFAULT 'OPEN',
+    level VARCHAR(32) NOT NULL,
+    trigger_value DECIMAL(18,4),
+    trigger_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ack_user_id BIGINT,
+    ack_time DATETIME,
+    close_user_id BIGINT,
+    close_time DATETIME,
+    remark VARCHAR(255)
+);
+
+CREATE TABLE IF NOT EXISTS defect (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    defect_no VARCHAR(64) NOT NULL UNIQUE,
+    equipment_id BIGINT NOT NULL,
+    defect_desc TEXT NOT NULL,
+    location_desc VARCHAR(255),
+    urgency_level VARCHAR(32) NOT NULL,
+    report_user_id BIGINT,
+    report_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    status VARCHAR(32) NOT NULL DEFAULT 'DRAFT',
+    handle_suggestion VARCHAR(255),
+    review_opinion VARCHAR(255),
+    assign_remark VARCHAR(255),
+    close_remark VARCHAR(255),
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS defect_flow (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    defect_id BIGINT NOT NULL,
+    action_type VARCHAR(32) NOT NULL,
+    from_status VARCHAR(32),
+    to_status VARCHAR(32) NOT NULL,
+    operator_id BIGINT,
+    remark VARCHAR(255),
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS work_order (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    work_order_no VARCHAR(64) NOT NULL UNIQUE,
+    defect_id BIGINT,
+    equipment_id BIGINT NOT NULL,
+    order_desc TEXT,
+    principal_id BIGINT,
+    status VARCHAR(32) NOT NULL DEFAULT 'PROCESSING',
+    planned_start_time DATETIME,
+    planned_end_time DATETIME,
+    actual_start_time DATETIME,
+    actual_end_time DATETIME,
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS work_order_progress (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    work_order_id BIGINT NOT NULL,
+    progress_desc VARCHAR(255) NOT NULL,
+    progress_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    operator_id BIGINT
+);
+
+CREATE TABLE IF NOT EXISTS work_order_material (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    work_order_id BIGINT NOT NULL,
+    material_name VARCHAR(100) NOT NULL,
+    material_spec VARCHAR(100),
+    quantity DECIMAL(18,2) NOT NULL DEFAULT 0,
+    unit VARCHAR(32),
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS work_order_accept (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    work_order_id BIGINT NOT NULL,
+    accept_result VARCHAR(32) NOT NULL,
+    score INT,
+    comment VARCHAR(255),
+    accept_user_id BIGINT,
+    accept_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS ticket_template (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    template_name VARCHAR(100) NOT NULL,
+    ticket_type VARCHAR(32) NOT NULL,
+    template_content TEXT NOT NULL,
+    enabled TINYINT(1) NOT NULL DEFAULT 1,
+    remark VARCHAR(255),
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS ticket (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    ticket_no VARCHAR(64) NOT NULL UNIQUE,
+    ticket_type VARCHAR(32) NOT NULL,
+    dept_id BIGINT,
+    title VARCHAR(100) NOT NULL,
+    content TEXT,
+    status VARCHAR(32) NOT NULL DEFAULT 'DRAFT',
+    applicant_id BIGINT,
+    archive_snapshot LONGTEXT,
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS ticket_work (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    ticket_id BIGINT NOT NULL,
+    work_leader VARCHAR(64),
+    safety_measures TEXT,
+    work_content TEXT
+);
+
+CREATE TABLE IF NOT EXISTS ticket_operate (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    ticket_id BIGINT NOT NULL,
+    operator_name VARCHAR(64),
+    operate_steps TEXT,
+    risk_tips TEXT
+);
+
+CREATE TABLE IF NOT EXISTS ticket_flow (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    ticket_id BIGINT NOT NULL,
+    from_status VARCHAR(32),
+    to_status VARCHAR(32) NOT NULL,
+    action_type VARCHAR(32) NOT NULL,
+    operator_id BIGINT,
+    remark VARCHAR(255),
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS ticket_archive (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    ticket_id BIGINT NOT NULL,
+    archive_snapshot LONGTEXT NOT NULL,
+    archiver_id BIGINT,
+    archive_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
